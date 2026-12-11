@@ -1,17 +1,14 @@
-import { revalidatePath } from "next/cache";
-import { requirePerm } from "@/lib/auth";
-import { db, log } from "@/lib/data";
-import { dict, getLang } from "@/lib/i18n";
-export const dynamic = "force-dynamic";
-async function adjust(f: FormData) {
-  "use server";
-  const s = await requirePerm("adjust_stock"), p = db.products.find((x) => x.barcode === String(f.get("barcode"))), delta = Math.max(-1000, Math.min(1000, Math.trunc(Number(f.get("delta")) || 0)));
-  if (!p) return; p.stock = Math.max(0, p.stock + delta); log(s.user, s.role, `Stock ${p.barcode} ajusté → ${p.stock}`); revalidatePath("/stock");
-}
-export default async function Stock() {
-  const lang = await getLang(), t = dict(lang);
-  return <><h2>🧊 {t.stock}</h2><p className="mut">{t.s_hint}</p>
-    <div className="card anim"><table><thead><tr><th>{t.h_prod}</th><th>{t.h_stock}</th><th>{t.h_min}</th><th>{t.h_state}</th><th>{t.h_restock}</th></tr></thead><tbody>
-      {db.products.map((p) => <tr key={p.barcode}><td>{p.name[lang]}</td><td>{p.stock}</td><td>{p.minStock}</td><td className={p.stock <= p.minStock ? "bad" : "ok"}>{p.stock === 0 ? t.stOut : p.stock <= p.minStock ? t.stLow : t.stOk}</td>
-        <td><form action={adjust} style={{ display: "flex", gap: 6 }}><input type="hidden" name="barcode" value={p.barcode} /><input name="delta" type="number" defaultValue={20} style={{ width: 90 }} aria-label={t.h_restock} /><button>＋</button></form></td></tr>)}</tbody></table></div></>;
+"use client";
+import { useState } from "react";
+import { Img } from "@/components/product-card";
+import { pname, useStore } from "@/lib/store";
+export default function Stock() {
+  const s = useStore(), [only, setOnly] = useState(false), [n, setN] = useState<Record<string, string>>({});
+  const list = s.data.products.filter((p) => !only || p.stock <= p.min), total = s.data.products.reduce((a, p) => a + p.stock * p.price, 0);
+  return <div className="page"><div className="bar"><h1>{s.t("stock")}</h1><label className="chk"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> {s.t("onlyAlerts")}</label></div>
+    <div className="card"><table><thead><tr><th></th><th>{s.t("name")}</th><th>{s.t("stock")}</th><th>{s.t("min")}</th><th>{s.t("status")}</th><th>{s.t("restock")}</th></tr></thead><tbody>
+      {list.map((p) => { const c = p.stock <= 0 ? "out" : p.stock <= p.min ? "low" : "ok"; return <tr key={p.id}><td className="tdimg"><Img p={p} /></td><td><b>{pname(p, s.lang)}</b></td><td>{p.stock}</td><td>{p.min}</td><td><span className={"pill p-" + c}>{s.t(c)}</span></td>
+        <td className="acts"><button className="btn alt" onClick={() => s.adjustStock(p.id, 10)}>+10</button><button className="btn alt" onClick={() => s.adjustStock(p.id, 50)}>+50</button>
+          <input className="in sm" type="number" placeholder="±" value={n[p.id] ?? ""} onChange={(e) => setN({ ...n, [p.id]: e.target.value })} aria-label={s.t("qty")} /><button className="btn" onClick={() => { const v = Math.trunc(Number(n[p.id])); if (v) { s.adjustStock(p.id, v); setN({ ...n, [p.id]: "" }); } }}>OK</button></td></tr>; })}</tbody></table>
+      {list.length === 0 && <p className="empty">{s.t("noData")}</p>}</div><p className="mut">Σ {s.m(total)}</p></div>;
 }

@@ -1,24 +1,13 @@
-# Kenzo Market — Plateforme de gestion centrale (Next.js 16.4)
+# Shop & Pass — caisse en libre-service (Next.js 16.4)
+Design repris de la vidéo de démonstration. Fonctionne **hors ligne** : produits, ventes et stock sont enregistrés dans le navigateur (localStorage).
 
+## Lancer
 ```bash
-cp .env.example .env.local
+cp .env.example .env.local   # renseigner SESSION_SECRET
 npm install && npm run dev   # http://localhost:3000
 ```
-Comptes démo : `admin / admin123` (tout) · `superviseur / super123` (sans catalogue ni journal).
-
-## API bornes (header `x-api-key`)
-| Route | Rôle |
-|---|---|
-| `POST /api/kiosk/transactions` | Vente : décrémente le stock, compare poids attendu/mesuré, contrôle aléatoire (10 %), renvoie un code de sortie à usage unique |
-| `POST /api/kiosk/sync` | Renvoi de la file hors-ligne ; dédoublonnage par `idempotencyKey` |
-| `POST /api/kiosk/exit-code` | Validation à la porte (usage unique, expire en 10 min, seul le hash est stocké) |
-
-## Sécurité
-Aucune donnée de carte (paiement sur TPE/POS) · sessions signées HMAC, cookie HttpOnly/SameSite=Strict · rôles revérifiés côté serveur · en-têtes HSTS/anti-framing · journal d'audit.
-
-## Extensions prévues (non développées)
-- **App mobile / chariot intelligent** : réutilisent `/api/kiosk/*` ; ajouter un champ `deviceType` et une clé d'API par appareil.
-- **Caméras** : l'alerte `CONTROLE` expose le point d'accroche (`kioskId` + horodatage) pour récupérer le clip.
-
-## À faire avant production
-Remplacer `lib/data.ts` par PostgreSQL (Prisma/Drizzle), hasher les mots de passe (argon2) + 2FA, TLS/mTLS pour les bornes, SSE/WebSocket pour le temps réel, i18n de l'interface.
+## Connexion (compte unique)
+E-mail : `admin-kenza@gmail.com` — le mot de passe n'est **pas** dans le code, seulement son hash scrypt (`lib/auth.ts`).
+Changer de mot de passe : générer un nouveau hash (voir `.env.example`) et le mettre dans `ADMIN_PASSWORD_HASH` sur Vercel.
+## Fonctions
+Caisse (clic, scanner code-barres + Entrée, F10 pour valider), remise %, tickets imprimables, produits (images), stock, ventes, rapports + export CSV, sauvegarde/restauration JSON, FR/عربي/EN (RTL).

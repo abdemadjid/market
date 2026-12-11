@@ -1,6 +1,13 @@
 "use server";
-import { revalidatePath } from "next/cache";
-import { requirePerm } from "./auth";
-import { consumeExitCode, log } from "./data";
-export async function validate(code: string) { const s = await requirePerm("validate_code"); const ok = /^\d{6}$/.test(code) && consumeExitCode(code); log(s.user, s.role, `Validation code de sortie : ${ok ? "valide" : "invalide"}`); return ok; }
-export async function sync() { const s = await requirePerm("sync_stock"); log(s.user, s.role, "Synchronisation des stocks avec la caisse (POS)"); revalidatePath("/rapports"); }
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { checkLogin, clearFails, configured, createSession, isLocked, noteFail } from "./auth";
+
+export async function login(f: FormData) {
+  const email = String(f.get("email") ?? "").trim().toLowerCase().slice(0, 120), pw = String(f.get("password") ?? "").slice(0, 200);
+  if (!configured()) redirect("/login?e=3");
+  if (isLocked(email)) redirect("/login?e=2");
+  if (!checkLogin(email, pw)) { noteFail(email); redirect("/login?e=1"); }
+  clearFails(email); await createSession(email, f.get("remember") === "on"); redirect("/");
+}
+export async function logout() { (await cookies()).delete("session"); redirect("/login"); }
